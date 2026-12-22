@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Delicias da Vava | Bolo no pote artesanal</title>
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://mychaelmp2-ops.github.io/deliciasdavava50/">
+<meta property="og:title" content="Delicias da Vava | Bolo no pote artesanal">
+<meta property="og:description" content="Escolha seus sabores e faça seu pedido. Entrega grátis em Codó!">
+<meta property="og:image" content="https://mychaelmp2-ops.github.io/deliciasdavava50/capa.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+
 <meta name="claude:search" content="Site de pedidos da Delicias da Vava, loja de bolo no pote artesanal. O cliente escolhe os sabores, informa os dados, paga por Pix e envia o pedido pronto pelo WhatsApp. Visual delicado em rosa antigo, com entrega grátis na cidade e opção de retirada.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -451,15 +459,20 @@ $("copia").onclick = function(){
 };
 
 function mensagem(){
-  var ent = tipo() === "entrega", L = [];
-  L.push("Olá! Quero fazer um pedido na Delicias da Vava 🍓", "", "*Itens:*");
-  SABORES.forEach(function(s){ if (qtd[s.id]>0) L.push("- "+qtd[s.id]+"x "+s.nome); });
-  if (tipo() === "entrega" && !noHorario()) L.push("*AGENDADO:* entregar " + quandoEntrega() + " a partir das 18:30");
-  L.push("*Total de potes:* "+total(), "*Valor total:* "+brl(total()*PRECO)+" (Pix)", "");
-  L.push("*Tipo:* " + (ent ? "Entrega (grátis)" : "Retirada"));
-  L.push("*Nome:* "+ler("nome"), "*Telefone:* "+ler("tel"));
-  if (ent) { L.push("*Endereço:* "+ler("rua")+", "+ler("num")+", "+ler("bairro")+(ler("ref") ? " (ref.: "+ler("ref")+")" : "")); }
-  L.push("*Observações:* "+(ler("obs") || "nenhuma"), "", "Segue o comprovante do Pix.");
+  var ent = tipo() === "entrega", L = [], sep = "━━━━━━━━━━━━";
+  L.push("🍓 *NOVO PEDIDO* 🍓", "_Delicias da Vava_", sep);
+  if (ent) L.push("🛵 *ENTREGA* (grátis)", noHorario() ? "🕡 Hoje, o quanto antes" : "🕡 Agendada: " + quandoEntrega() + ", a partir das 18:30");
+  else L.push("🛍️ *RETIRADA*");
+  L.push(sep, "🧁 *ITENS*");
+  SABORES.forEach(function(s){ if (qtd[s.id]>0) L.push(qtd[s.id]+"x "+s.nome); });
+  L.push("", "Potes: "+total(), "💰 *Total: "+brl(total()*PRECO)+"* (Pix)", sep);
+  L.push("👤 *CLIENTE*", ler("nome"), "📞 "+ler("tel"));
+  if (ent) {
+    L.push("", "📍 *ENDEREÇO*", ler("rua")+", nº "+ler("num"), "Bairro: "+ler("bairro"));
+    if (ler("ref")) L.push("Referência: "+ler("ref"));
+  }
+  if (ler("obs")) L.push(sep, "📝 *OBSERVAÇÕES*", ler("obs"));
+  L.push(sep, "✅ Segue o comprovante do Pix.");
   return L.join("\n");
 }
 $("envia").onclick = function(){
