@@ -210,6 +210,43 @@ textarea{min-height:84px;resize:vertical}
 .qr{background:#fff;border:1px solid var(--line);box-shadow:0 8px 24px rgba(168,85,99,.14);width:240px;height:240px}
 .key{font-size:.74rem;font-weight:500;color:var(--soft)}
 #s2>.hint{background:var(--blush);border-radius:14px;padding:12px}
+.desc{margin:0;font-size:.82rem;line-height:1.5;color:var(--soft)}
+#grid{align-items:flex-start}
+.ver{display:flex;align-items:center;gap:6px;align-self:flex-start;border:1px solid var(--line);border-radius:999px;background:var(--blush);color:var(--btn);font-size:.8rem;font-weight:600;padding:7px 14px}
+.ver i{font-style:normal;display:inline-block;line-height:.6;transition:transform .35s}
+.ver[aria-expanded="true"] i{transform:rotate(180deg) translateY(-3px)}
+.gaveta{display:grid;grid-template-rows:0fr;margin-top:-8px;visibility:hidden;transition:grid-template-rows .45s ease,margin .45s,visibility .45s}
+.gaveta>div{overflow:hidden;min-height:0}
+.gaveta .desc{padding-top:8px;opacity:0;transform:translateY(-10px);transition:opacity .35s,transform .45s}
+.gaveta.aberta{grid-template-rows:1fr;margin-top:0;visibility:visible}
+.gaveta.aberta .desc{opacity:1;transform:none;transition-delay:.1s}
+
+
+
+/* ====== CAMADAS ====== */
+#camadas{position:fixed;inset:0;z-index:28;display:flex;overflow:auto;padding:16px 8px;background:rgba(74,44,51,.55)}
+#camadas[hidden]{display:none}
+#camadas .cx{position:relative;margin:auto;width:min(100%,480px);background:#fff;color:#4A2C33;border-radius:26px;padding:26px 12px 18px;text-align:center;animation:sobe .35s both}
+#camadas h3{font-family:var(--script);font-size:2.6rem;color:#A85563;line-height:1.2;padding:0 40px;margin-bottom:8px}
+#camadas .arte>svg{display:block;width:100%;overflow:visible}
+#camadas .arte svg svg{overflow:hidden}
+#camadas h3,#camadas .add{position:relative;z-index:1}
+#camadas text{font-size:13px;fill:#4A2C33} #camadas text.t{font-size:9px;font-weight:600;letter-spacing:.14em;fill:#A85563}
+#camadas .fio,#camadas .halo{fill:none;stroke:#A85563;stroke-width:1;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .6s var(--d) ease}
+#camadas .halo{stroke:#fff;stroke-width:4}
+#camadas circle{fill:#fff;stroke:#A85563;stroke-width:2;opacity:0;transition:opacity .3s var(--d)}
+#camadas .txt{opacity:0;transform:translateX(-8px);transition:opacity .5s calc(var(--d) + .4s),transform .5s calc(var(--d) + .4s)}
+#camadas.aberto .fio,#camadas.aberto .halo{stroke-dashoffset:0}
+#camadas.aberto circle,#camadas.aberto .txt{opacity:1;transform:none}
+#camadas p{line-height:1.7;margin:8px 14px}
+#camadas p.so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#camadas .add{max-width:280px;margin:16px auto 0}
+#camadas .x{position:absolute;top:10px;right:10px;width:38px;height:38px;border-radius:50%;border:1px solid #F0D5D9;background:#fff;color:#A85563;font-size:1.4rem;line-height:1}
+#resumo li.item{align-items:center;padding:6px 0}
+.item small{display:block;color:var(--soft);font-size:.8rem}
+.mm{display:flex;align-items:center;gap:10px}
+.mm button{width:38px;height:38px;border-radius:50%;border:1.5px solid var(--btn);background:none;color:var(--btn);font-size:1.3rem;line-height:1}
+.mm b{min-width:18px;text-align:center}
 </style>
 </head>
 <body>
@@ -459,20 +496,24 @@ $("copia").onclick = function(){
 };
 
 function mensagem(){
-  var ent = tipo() === "entrega", L = [], sep = "━━━━━━━━━━━━";
-  L.push("🍓 *NOVO PEDIDO* 🍓", "_Delicias da Vava_", sep);
-  if (ent) L.push("🛵 *ENTREGA* (grátis)", noHorario() ? "🕡 Hoje, o quanto antes" : "🕡 Agendada: " + quandoEntrega() + ", a partir das 18:30");
-  else L.push("🛍️ *RETIRADA*");
-  L.push(sep, "🧁 *ITENS*");
-  SABORES.forEach(function(s){ if (qtd[s.id]>0) L.push(qtd[s.id]+"x "+s.nome); });
-  L.push("", "Potes: "+total(), "💰 *Total: "+brl(total()*PRECO)+"* (Pix)", sep);
-  L.push("👤 *CLIENTE*", ler("nome"), "📞 "+ler("tel"));
+  var ent = tipo() === "entrega", L = [];
+  function dois(n){ return (n < 10 ? "0" : "") + n; }
+  L.push("🍓 *DELÍCIAS DA VAVA*", "*NOVO PEDIDO*", "", "Olá! Temos um novo pedido! ❤️", "", "🧾 *PEDIDO*");
+  SABORES.forEach(function(s){ if (qtd[s.id]>0) L.push(dois(qtd[s.id])+"x "+s.nome); });
+  L.push("Quantidade: "+dois(total())+(total() === 1 ? " pote" : " potes"), "", "💰 *VALOR DO PEDIDO*", brl(total()*PRECO)+" — PIX", "");
   if (ent) {
-    L.push("", "📍 *ENDEREÇO*", ler("rua")+", nº "+ler("num"), "Bairro: "+ler("bairro"));
+    var q = quandoEntrega();
+    L.push("🛵 *INFORMAÇÕES DA ENTREGA*", "Tipo: Grátis", "Horário: " + (noHorario() ? "Hoje, o quanto antes" : q.charAt(0).toUpperCase()+q.slice(1)+", a partir das 18h30"));
+  } else {
+    L.push("🛍️ *RETIRADA*", "O cliente vai retirar o pedido.");
+  }
+  L.push("", "👤 *CLIENTE*", ler("nome"), "📱 "+ler("tel"));
+  if (ent) {
+    L.push("", "📍 *DESTINO*", ler("rua")+", nº "+ler("num"), ler("bairro"));
     if (ler("ref")) L.push("Referência: "+ler("ref"));
   }
-  if (ler("obs")) L.push(sep, "📝 *OBSERVAÇÕES*", ler("obs"));
-  L.push(sep, "✅ Segue o comprovante do Pix.");
+  if (ler("obs")) L.push("", "📝 *OBSERVAÇÕES*", ler("obs"));
+  L.push("", "━━━━━━━━━━━━━━━━", "", "✅ Pagamento via PIX", "Comprovante anexado.", "", "*Delícias da Vava*", "Feito com carinho para você! 🍓");
   return L.join("\n");
 }
 $("envia").onclick = function(){
@@ -566,6 +607,92 @@ barra();
     c.classList.remove("escolhido"); void c.offsetWidth; c.classList.add("escolhido");
   });
   gira();
+})();
+</script>
+
+<script>
+/* ====== DESCRIÇÕES DOS SABORES ====== */
+(function(){
+  var D = {
+  "Brigadeiro": "Massa de chocolate fofinha, recheada com brigadeiro cremoso e finalizada com granulado crocante de chocolate.",
+  "Chocolate com cenoura": "Massa de cenoura fofinha, intercalada com cremoso recheio de chocolate e finalizada com uma generosa cobertura de chocolate.",
+  "Prestígio": "Massa de chocolate fofinha, recheada com brigadeiro de coco e finalizada com coco ralado.",
+  "Limão": "Massa branca fofinha, recheada com brigadeiro de limão suave e finalizada com raspas de limão.",
+  "Leite Ninho": "Massa de chocolate fofinha, recheada com brigadeiro de leite Ninho e finalizada com leite em pó.",
+  "Dois Amores": "Massa de chocolate fofinha, recheada com brigadeiro cremoso de chocolate e brigadeiro de leite Ninho, a combinação perfeita para quem não quer escolher.",
+  "Coco": "Massa branca fofinha, recheada com brigadeiro de coco e finalizada com uma camada de flocos de coco."
+};
+  document.querySelectorAll("#grid h3").forEach(function(h){
+    var x = D[h.textContent.trim()]; if (!x) return;
+    var b = document.createElement("button"); b.type = "button"; b.className = "ver"; b.textContent = "Ver as camadas";
+    h.after(b); var c = h.closest(".card"); b.onclick = function(){ abrirCamadas(c, x); };
+  });
+})();
+</script>
+<div id="camadas" hidden role="dialog" aria-modal="true" aria-label="Camadas do sabor">
+  <div class="cx">
+    <button type="button" class="x" aria-label="Fechar">×</button>
+    <h3></h3><div class="arte"></div><p></p>
+    <button type="button" class="btn add"></button>
+  </div>
+</div>
+<script>
+/* ====== CAMADAS DOS SABORES ====== */
+(function(){
+  var F = {"Brigadeiro": {"o": [1214, 1296], "c": [60, 170, 1190, 1200], "p": [[760, 370], [800, 848], [770, 978]], "t": [["granulado", "crocante"], ["brigadeiro", "cremoso"], ["chocolate", "fofinho"]]}, "Chocolate com cenoura": {"o": [1214, 1295], "c": [10, 90, 1200, 1200], "p": [[720, 300], [600, 865], [640, 1000]], "t": [["chocolate", "generoso"], ["chocolate", "cremoso"], ["cenoura", "fofinha"]]}, "Prestígio": {"o": [1402, 1122], "c": [560, 220, 1405, 1060], "p": [[980, 430], [950, 825], [960, 945]], "t": [["coco", "ralado"], ["brigadeiro", "de coco"], ["chocolate", "fofinho"]]}, "Limão": {"o": [1536, 1024], "c": [260, 60, 1330, 980], "p": [[880, 290], [850, 670], [850, 800]], "t": [["raspas", "de limão"], ["brigadeiro", "de limão"], ["branca", "fofinha"]]}, "Leite Ninho": {"o": [1402, 1122], "c": [340, 190, 1400, 1110], "p": [[870, 360], [850, 845], [950, 940]], "t": [["leite", "em pó"], ["brigadeiro de", "leite Ninho"], ["chocolate", "fofinho"]]}, "Coco": {"o": [1211, 1299], "c": [40, 150, 1200, 1190], "p": [[720, 330], [650, 860], [660, 1030]], "t": [["flocos", "de coco"], ["brigadeiro", "de coco"], ["branca", "fofinha"]]}};
+  var M = document.getElementById("camadas"), q = function(s){ return M.querySelector(s); }, atual;
+  function desenha(n, src){
+    var f = F[n]; if (!f || !src) return "";
+    var lado = Math.max(f.o[0], f.o[1]), k = 480/lado, ox = (lado-f.o[0])/2, oy = (lado-f.o[1])/2;
+    var cw = f.c[2]-f.c[0], ch = f.c[3]-f.c[1], s = 255/cw, h = ch*s;
+    var g = "", ly = [h*.17, h*.62, h*.88];
+    ["COBERTURA","RECHEIO","MASSA"].forEach(function(t,i){
+      var x = (f.p[i][0]-f.c[0])*s, y = (f.p[i][1]-f.c[1])*s, d = "M"+x+" "+y+"L252 "+ly[i]+"H274";
+      g += '<g style="--d:'+(.35+i*.55)+'s"><path class="halo" pathLength="1" d="'+d+'"/><path class="fio" pathLength="1" d="'+d+'"/><circle cx="'+x+'" cy="'+y+'" r="4"/>'
+        + '<g class="txt"><text class="t" x="278" y="'+(ly[i]-6)+'">'+t+'</text><text x="278" y="'+(ly[i]+12)+'">'+f.t[i][0]+'</text><text x="278" y="'+(ly[i]+27)+'">'+f.t[i][1]+'</text></g></g>';
+    });
+    return '<svg viewBox="0 0 370 '+h+'" aria-hidden="true"><svg x="0" y="0" width="255" height="'+h+'" viewBox="'+[(f.c[0]+ox)*k,(f.c[1]+oy)*k,cw*k,ch*k].join(" ")+'"><image href="'+src+'" width="480" height="480"/></svg>'+g+'</svg>';
+  }
+  window.abrirCamadas = function(c, desc){
+    atual = c;
+    var n = c.querySelector("h3").textContent.trim(), img = c.querySelector(".ph img"), arte = desenha(n, img && img.src);
+    q("h3").textContent = n; q(".arte").innerHTML = arte;
+    q("p").textContent = desc; q("p").className = arte ? "so-leitor" : "";
+    var mais = c.querySelector("[data-p]");
+    q(".add").textContent = mais ? "Adicionar ao pedido" : "Esgotado hoje"; q(".add").disabled = !mais;
+    M.classList.remove("aberto"); M.hidden = false; document.body.style.overflow = "hidden";
+    void M.offsetWidth; M.classList.add("aberto"); q(".x").focus();
+  };
+  function fecha(){ M.hidden = true; document.body.style.overflow = ""; }
+  q(".x").onclick = fecha;
+  M.addEventListener("click", function(e){ if (e.target === M) fecha(); });
+  addEventListener("keydown", function(e){ if (e.key === "Escape" && !M.hidden) fecha(); });
+  q(".add").onclick = function(){ atual.querySelector("[data-p]").click(); fecha(); };
+})();
+</script>
+<script>
+/* ====== EDITAR RESUMO DO PEDIDO ====== */
+(function(){
+  var ul = document.getElementById("resumo"), grid = document.getElementById("grid");
+  function brl(n){ return "R$ " + n.toFixed(2).replace(".", ","); }
+  function desenha(){
+    var total = 0; ul.innerHTML = "";
+    grid.querySelectorAll(".card").forEach(function(c){
+      var span = c.querySelector(".qty span"), n = span ? +span.textContent : 0; if (!n) return;
+      var id = span.id.slice(2), nome = c.querySelector("h3").textContent.trim(); total += n;
+      ul.insertAdjacentHTML("beforeend", '<li class="item"><span>'+nome+'<small>'+brl(n*PRECO)+'</small></span><div class="mm">'
+        + '<button type="button" data-id="'+id+'" data-a="m" aria-label="Tirar um '+nome+'">−</button><b>'+n+'</b>'
+        + '<button type="button" data-id="'+id+'" data-a="p" aria-label="Adicionar um '+nome+'">+</button></div></li>');
+    });
+    ul.insertAdjacentHTML("beforeend", '<li class="tot"><span>Total</span><span>'+brl(total*PRECO)+'</span></li>');
+    return total;
+  }
+  document.getElementById("bGo").addEventListener("click", desenha);
+  ul.addEventListener("click", function(e){
+    var b = e.target.closest("button[data-id]"); if (!b) return;
+    var alvo = grid.querySelector("[data-"+b.dataset.a+'="'+b.dataset.id+'"]'); if (alvo) alvo.click();
+    if (!desenha()) document.getElementById("back1").click();
+  });
 })();
 </script>
 </body>
