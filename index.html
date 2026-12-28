@@ -339,6 +339,31 @@ body.festas{--ouro:#A97F2E}
 .an .btn{background:#F0D595;color:#4A1F2C}
 .festas .of{box-shadow:inset 0 0 0 7px #fff,inset 0 0 0 9px #D9BE84,0 30px 60px rgba(0,0,0,.35)}
 .festas #abaPromo{border-top:2px solid #E9C97E}
+/* tela da promoção de fim de ano */
+#oferta{background:rgba(36,12,20,.82)}
+.of,.festas .of{background:radial-gradient(circle at 50% 0,#8E3F50,#4A1F2C 72%);color:#FFF4E6;padding:30px 22px 14px;box-shadow:inset 0 0 0 7px transparent,inset 0 0 0 8px #D9BE84,0 30px 60px rgba(0,0,0,.45)}
+.of-e{color:#F0D595;letter-spacing:.6em;font-size:.9rem}
+.of h3{color:#F0D595;margin:4px 0 2px;font-size:2.5rem}
+.of .loja{font-size:.66rem;letter-spacing:.28em;opacity:.8}
+.potes{position:relative;display:flex;justify-content:center;align-items:flex-end;margin:18px -8px 16px;isolation:isolate}
+.potes:before{content:"";position:absolute;inset:-18% 4%;z-index:-1;background:radial-gradient(closest-side,rgba(240,213,149,.55),transparent);animation:brilha 3s ease-in-out infinite}
+.potes figure{margin:0 -2%;width:32%;background:#fff;padding:4px 4px 0;border-radius:999px 999px 16px 16px;border:2px solid #F0D595;box-shadow:0 14px 26px rgba(0,0,0,.4);transform:rotate(-6deg);transform-origin:bottom center;animation:ofEsq .7s .3s both}
+.potes figure:last-child{transform:rotate(6deg);animation-name:ofDir}
+.potes figure:nth-child(2){width:40%;position:relative;z-index:1;transform:translateY(-8px);animation:flutua 3.5s ease-in-out infinite}
+.potes img{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;border-radius:999px 999px 8px 8px;filter:saturate(1.18) contrast(1.07)}
+.potes figcaption{color:#8E3F50;font-weight:600;font-size:.7rem;line-height:1.2;padding:6px 2px 7px;white-space:nowrap}
+@keyframes flutua{0%,100%{transform:translateY(-8px)}50%{transform:translateY(-15px)}}
+@keyframes brilha{50%{opacity:.55}}
+.of .por{font-size:1.1rem;font-weight:500;color:#FFF4E6}
+.of .por b{display:block;font-size:3.6rem;line-height:1.1;color:#F0D595}
+.of .eco{background:#FFF4E6;color:#8E3F50}
+.of .quando{font-size:.82rem;margin-top:10px;opacity:.9}
+#oferta .cd-t{color:#FFF4E6}
+#oferta .cd span{color:#8A6870;background:#FFF4E6}
+#oferta .cd b{color:#8E3F50}
+.of .btn{background:#F0D595;color:#4A1F2C}
+.of .depois{color:#F3D9DD}
+.of .x{background:rgba(255,255,255,.14);color:#F0D595}
 </style>
 </head>
 <body>
@@ -373,7 +398,7 @@ body.festas{--ouro:#A97F2E}
 <main class="wrap">
   <div class="sep"><svg class="i"><use href="#mor"/></svg></div>
   <h2 id="sabores">Nossos sabores</h2>
-  <p class="center hint" style="margin-bottom:16px">Todos os potes custam R$ 15,00</p>
+  <p class="center hint" id="hintPreco" style="margin-bottom:16px">Todos os potes custam R$ 15,00</p>
   <div class="grid" id="grid"></div>
 
   <div class="sep"><svg class="i"><use href="#cor"/></svg></div>
@@ -505,12 +530,11 @@ var FOTOS = {         /* COLOQUE AQUI AS FOTOS: endereço de cada imagem */
 /* ======================== */
 /* ============ PROMOÇÃO: EDITE AQUI ============
    ligada: true mostra a promoção, false esconde
-   sabores: dois dentre brigadeiro, cenoura, prestigio, limao, leiteninho, maracuja, coco
-   preco: valor dos dois potes juntos */
-var PROMO = { ligada: true, sabores: ["prestigio", "leiteninho"], preco: 20,
-  fim: "2026-12-29T23:59:00-03:00" /* ENCERRAMENTO: ano-mês-dia T hora:minuto, horário de Brasília */ };
+   preco: valor de cada 2 potes, de qualquer sabor */
+var PROMO = { ligada: true, preco: 20,
+  fim: "2026-12-31T23:59:00-03:00" /* ENCERRAMENTO: ano-mês-dia T hora:minuto, horário de Brasília */ };
 function ehEsgotado(id){ return ESGOTADOS.indexOf(id) >= 0; }
-function promoAtiva(){ return PROMO.ligada && Date.now() < Date.parse(PROMO.fim) && !PROMO.sabores.some(ehEsgotado); }
+function promoAtiva(){ return PROMO.ligada && Date.now() < Date.parse(PROMO.fim); }
 function hojeBR(){ return new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo"}).format(new Date()); }
 function temEncomenda(){ return ESGOTADOS.some(function(id){ return qtd[id] > 0; }); }
 function porData(){ return temEncomenda() || $("quando").value > hojeBR(); }
@@ -518,7 +542,7 @@ function dataBR(){ return $("quando").value.split("-").reverse().join("/"); }
 /* ============================================== */
 function desconto(){
   if (!promoAtiva()) return 0;
-  return Math.min(qtd[PROMO.sabores[0]] || 0, qtd[PROMO.sabores[1]] || 0) * Math.max(0, 2*PRECO - PROMO.preco);
+  return Math.floor(total()/2) * Math.max(0, 2*PRECO - PROMO.preco);
 }
 function valor(){ return total()*PRECO - desconto(); }
 function linhaPromo(){ return desconto() ? '<li class="desc-promo"><span>🔥 Promoção</span><span>-' + brl(desconto()) + '</span></li>' : ""; }
@@ -878,15 +902,15 @@ barra();
 <div id="oferta" hidden role="dialog" aria-modal="true" aria-labelledby="ofTit">
   <div class="of">
     <button type="button" class="x" aria-label="Fechar">×</button>
-    <span class="selo-of">OFERTA ESPECIAL</span>
-    <h3 id="ofTit">Dupla irresistível</h3>
-    <div class="par"></div>
-    <p class="nomes"></p>
-    <p class="de"></p>
-    <p class="por"></p>
+    <div class="of-e" aria-hidden="true">✦ ❄ ✦</div>
+    <h3 id="ofTit">Doce fim de ano</h3>
+    <p class="loja">DELÍCIAS DA VAVA</p>
+    <div class="potes"></div>
+    <p class="por">2 bolos no pote por<b></b></p>
     <p class="eco"></p>
+    <p class="quando">Qualquer sabor · só até quinta-feira, 31/12</p>
     <p class="cd-t">Essa oferta termina em</p><div class="cd" role="timer"></div>
-    <button type="button" class="btn quero">Quero essa oferta</button>
+    <button type="button" class="btn quero">Quero aproveitar</button>
     <button type="button" class="depois">Agora não</button>
   </div>
 </div>
@@ -895,44 +919,36 @@ barra();
 (function(){
   if (!promoAtiva()) return;
   var O = document.getElementById("oferta"), q = function(s){ return O.querySelector(s); };
-  var S = PROMO.sabores.map(function(id){ return SABORES.filter(function(s){ return s.id === id; })[0]; });
-  var mais = PROMO.sabores.map(function(id){ return document.querySelector('#grid [data-p="'+id+'"]'); });
-  if (!S[0] || !S[1] || !mais[0] || !mais[1]) return;
-  q(".par").innerHTML = S.map(function(s){ return '<figure><img src="'+FOTOS[s.id]+'" alt="'+s.nome+'"></figure>'; }).join("<i>+</i>");
-  q(".nomes").textContent = S[0].nome + " + " + S[1].nome;
-  q(".de").innerHTML = "de <s>" + brl(2*PRECO) + "</s> por";
-  q(".por").textContent = brl(PROMO.preco);
-  q(".eco").textContent = "Você economiza " + brl(2*PRECO - PROMO.preco);
-  mais.forEach(function(b,i){
-    var pr = b.closest(".card").querySelector(".price");
-    pr.innerHTML = '<s>' + brl(PRECO) + '</s> ' + brl(PROMO.preco/2) + '<small>levando junto com ' + S[1-i].nome + '</small>';
-    pr.classList.add("em-oferta");
+  var eco = 2*PRECO - PROMO.preco, txt = "2 potes por " + brl(PROMO.preco);
+  q(".potes").innerHTML = ["prestigio","maracuja","leiteninho"].map(function(id){ var n = SABORES.filter(function(s){ return s.id === id; })[0].nome;
+    return '<figure><img src="'+FOTOS[id]+'" alt="'+n+'"><figcaption>'+n+'</figcaption></figure>'; }).join("");
+  q(".por b").textContent = brl(PROMO.preco);
+  q(".eco").textContent = "Você economiza " + brl(eco) + " a cada 2 potes";
+  [].forEach.call(document.querySelectorAll("#grid .price"), function(pr){
+    pr.innerHTML = brl(PRECO) + '<small>' + txt + '</small>'; pr.classList.add("em-oferta");
   });
+  $("hintPreco").textContent = "Até quinta, 31/12: " + txt + ", em qualquer sabor. 1 pote: " + brl(PRECO) + ".";
   var faixa = document.createElement("button"); faixa.type = "button"; faixa.className = "faixa-of";
-  faixa.textContent = "🔥 " + S[0].nome + " + " + S[1].nome + " por " + brl(PROMO.preco) + " ›";
+  faixa.textContent = "✨ " + txt + " até quinta ›";
   document.querySelector(".hero").prepend(faixa);
   function abre(){ O.hidden = false; document.body.style.overflow = "hidden"; q(".quero").focus(); }
   function fecha(){ O.hidden = true; document.body.style.overflow = ""; }
+  function sabores(){ $("grid").scrollIntoView({behavior:"smooth", block:"center"}); }
   faixa.onclick = abre; q(".x").onclick = fecha; q(".depois").onclick = fecha;
+  q(".quero").onclick = function(){ fecha(); sabores(); };
   O.addEventListener("click", function(e){ if (e.target === O) fecha(); });
   addEventListener("keydown", function(e){ if (e.key === "Escape" && !O.hidden) fecha(); });
-  function tem(i){ return qtd[S[i].id] || 0; }
-  q(".quero").onclick = function(){
-    var a = tem(0), c = tem(1);
-    if (a === c) { mais[0].click(); mais[1].click(); } else { var i = a < c ? 0 : 1; while (tem(i) < tem(1-i)) mais[i].click(); }
-    fecha();
-  };
   var bar = document.getElementById("bar"), aba = document.createElement("button");
   aba.type = "button"; aba.id = "abaPromo"; bar.appendChild(aba); document.body.classList.add("com-promo");
   function atualizaAba(){
-    var a = tem(0), c = tem(1), ok = a > 0 && c > 0, um = !ok && (a > 0 || c > 0);
+    var n = total(), ok = n > 0 && n % 2 === 0;
     aba.classList.toggle("ok", ok);
     aba.innerHTML = ok ? "✓ Promoção aplicada: você economiza <b>" + brl(desconto()) + "</b>"
-      : um ? "<em>PROMOÇÃO</em> Leve também " + S[a ? 1 : 0].nome + " e pague <b>" + brl(PROMO.preco) + "</b> nos dois"
-      : "<em>PROMOÇÃO</em> " + S[0].nome + " + " + S[1].nome + " por <b>" + brl(PROMO.preco) + "</b>";
+      : n ? "<em>PROMOÇÃO</em> Leve mais 1 pote e pague <b>só " + brl(PROMO.preco - PRECO) + "</b> a mais"
+      : "<em>PROMOÇÃO</em> <b>" + txt + "</b> até quinta";
   }
-  aba.onclick = function(){ var a = tem(0), c = tem(1); if (a && c) return; if (a || c) mais[a ? 1 : 0].click(); else abre(); };
-  new MutationObserver(atualizaAba).observe(document.getElementById("bar").querySelector(".sum"), {subtree:true, childList:true, characterData:true});
+  aba.onclick = function(){ if (total() === 0) abre(); else if (total() % 2) sabores(); };
+  new MutationObserver(atualizaAba).observe(bar.querySelector(".sum"), {subtree:true, childList:true, characterData:true});
   atualizaAba();
   setTimeout(function(){ if (document.getElementById("co").hidden && total() === 0) abre(); }, 900);
 })();
@@ -948,7 +964,7 @@ var FESTAS = true; /* false remove o tema e a tela de Ano Novo */
   for (var i = 0; i < 11; i++) { var x = 18 + i*36.4, y = 10 + 22*Math.abs(Math.sin((i+.5)*Math.PI/3.7));
     luz += '<path d="M'+x+' '+(y-3)+'v5" stroke="#A97F2E" stroke-width="3"/><circle cx="'+x+'" cy="'+(y+7)+'" r="5" fill="'+cor[i%4]+'" style="animation-delay:-'+(i*.45)+'s"/>'; }
   var fio = "M0 4"; for (var j = 0; j <= 40; j++) fio += "L"+(j*10)+" "+(7 + 22*Math.abs(Math.sin((j*10-18+18.2)/36.4*Math.PI/3.7))*1);
-  wrap.insertAdjacentHTML("afterbegin", '<svg class="luzes" viewBox="0 0 400 46" preserveAspectRatio="xMidYMin meet" aria-hidden="true"><path d="'+fio+'" fill="none" stroke="#A97F2E" stroke-width="1.2"/>'+luz+'</svg><span class="voto">🎄 Boas festas · 2027 ✨</span>');
+  wrap.insertAdjacentHTML("afterbegin", '<svg class="luzes" viewBox="0 0 400 46" preserveAspectRatio="xMidYMin meet" aria-hidden="true"><path d="'+fio+'" fill="none" stroke="#A97F2E" stroke-width="1.2"/>'+luz+'</svg><span class="voto">✦ Boas festas · 2027 ✦</span>');
   for (var k = 0; k < 14; k++) hero.insertAdjacentHTML("beforeend", '<span class="brilho" aria-hidden="true" style="left:'+((k*37+5)%96)+'%;font-size:'+(8+k%4*3)+'px;animation-duration:'+(7+k%5)+'s;animation-delay:-'+(k*1.3)+'s">✦</span>');
   var w = document.querySelector(".welcome"); if (w) w.textContent = "Adoce as festas com um pote feito à mão, com ingredientes selecionados e muito carinho.";
 })();
@@ -995,6 +1011,7 @@ var FESTAS = true; /* false remove o tema e a tela de Ano Novo */
     $("oferta").hidden = true; document.body.style.overflow = ""; document.body.classList.remove("com-promo");
     [].forEach.call(document.querySelectorAll("#abaPromo,.faixa-of"), function(x){ x.remove(); });
     [].forEach.call(document.querySelectorAll(".price.em-oferta"), function(x){ x.classList.remove("em-oferta"); x.textContent = brl(PRECO); });
+    $("hintPreco").textContent = "Todos os potes custam " + brl(PRECO);
     barra();
     if (!$("co").hidden && $("s3").hidden) { $("bGo").click(); $("erro").textContent = "A promoção terminou. Confira o novo total antes de pagar."; }
   }
