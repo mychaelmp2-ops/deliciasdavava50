@@ -36,6 +36,12 @@ body{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;background:var(--card);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom));max-width:480px;margin-inline:auto}nav button{flex:1;border:0}
 select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;min-height:52px;width:100%;padding:8px}
 .full{width:100%;margin:8px 0}
+.hero{background:var(--card);color:var(--ink);border:1px solid var(--line);padding:24px 18px;box-shadow:0 10px 24px rgba(60,20,35,.12)}
+.hero b,.hero b.neg{color:inherit;font-size:3rem}
+.hero.pos{background:#1f7a4d;color:#fff;border-color:#1f7a4d}.hero.neg{background:#b3362c;color:#fff;border-color:#b3362c}
+h1{text-align:center}h2{color:var(--wine)}
+.box{box-shadow:0 4px 14px rgba(60,20,35,.07)}
+.acoes button{font-weight:700;letter-spacing:.02em}
 </style>
 </head>
 <body>
@@ -44,8 +50,11 @@ select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--
 <script>
 var CHAVE="vava-controle", CFG="vava-config";
 var dados=[], podeSalvar=true, periodo="dia", tela="inicio", f={}, limite=20;
-var cfg={sabores:["Brigadeiro","Cenoura","Prestígio","Limão","Leite Ninho","Dois Amores","Coco","Maracujá"].map(function(n){return{n:n,p:""}}),preco:15,fixos:{agua:0,luz:0,gas:0,emb:0},desc:[{tipo:"par",valor:20,todos:true,s:[],ate:"2026-12-31"}]};
+var cfg={sabores:["Brigadeiro","Cenoura","Prestígio","Limão","Leite Ninho","Dois Amores","Coco","Maracujá"].map(function(n){return{n:n,p:""}}),preco:15,fixos:[{n:"Água",v:0},{n:"Luz",v:0},{n:"Gás",v:0},{n:"Pote e colher",v:0}],desc:[{tipo:"par",valor:20,todos:true,s:[],ate:"2026-12-31"}]};
 try{var t=localStorage.getItem(CHAVE);if(t)dados=JSON.parse(t);var c=localStorage.getItem(CFG);if(c)cfg=JSON.parse(c)}catch(e){podeSalvar=false}
+function converte(){if(!Array.isArray(cfg.fixos)){var o=cfg.fixos||{};cfg.fixos=[["agua","Água"],["luz","Luz"],["gas","Gás"],["emb","Pote e colher"]].map(function(x){return{n:x[1],v:o[x[0]]||0}})}}
+converte();
+function totalFixo(){return soma(cfg.fixos.map(function(x){return x.v}))}
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function brl(v){return v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}
@@ -96,9 +105,9 @@ function inicio(){
   });
   var lucro=rec-g-fx;
   var h='<div class="row">'+[["dia","Hoje"],["semana","7 dias"],["mes","Este mês"]].map(function(p){return B(p[1],"per",p[0],periodo===p[0]?"on":"")}).join("")+'</div>';
-  h+='<div class="hero">Lucro<b class="'+(lucro<0?"neg":"")+'">'+brl(lucro)+'</b>'+n+' pote(s) vendido(s)</div>';
-  h+='<div class="acoes">'+B("💰 Vendi","ir","venda","main")+B("🧁 Fiz bolos","ir","feito")+B("🛒 Gastei","ir","gasto")+'</div>';
-  h+=caixa(linha("✅ Dinheiro recebido","",'<b>'+brl(rec)+'</b>')+linha("⏳ Falta receber","total de todos os dias",'<b>'+brl(soma(dev.map(function(r){return r.v})))+'</b>')+linha("Gastos anotados","",'<b>'+brl(g)+'</b>')+linha("Custo fixo dos bolos","",'<b>'+brl(fx)+'</b>'));
+  h+='<div class="hero'+(lucro>0?" pos":lucro<0?" neg":"")+'">Lucro<b>'+brl(lucro)+'</b>'+n+' pote(s) vendido(s)</div>';
+  h+='<div class="acoes">'+B("Vendi","ir","venda","main")+B("Fiz bolos","ir","feito")+B("Gastei","ir","gasto")+'</div>';
+  h+=caixa(linha("Dinheiro recebido","",'<b>'+brl(rec)+'</b>')+linha("Falta receber","total de todos os dias",'<b>'+brl(soma(dev.map(function(r){return r.v})))+'</b>')+linha("Gastos anotados","",'<b>'+brl(g)+'</b>')+linha("Custo fixo dos bolos","",'<b>'+brl(fx)+'</b>'));
   if(dev.length)h+='<h2>Quem falta pagar</h2>'+caixa(dev.map(function(r){return linha(esc(r.cli||"Sem nome"),br(r.d)+" · "+brl(r.v),B("Recebi","receber",r.id,"main"))}).join(""));
   h+='<h2>Potes para vender</h2>'+caixa(cfg.sabores.map(function(s){return linha(esc(s.n),"",'<b>'+(est[s.n]||0)+'</b>')}).join(""));
   h+='<h2>Últimos registros</h2>'+(dados.length?caixa(dados.slice(-3).reverse().map(registro).join(""))+B("Ver mais","ir","hist","full"):'<p class="hint">Nada anotado ainda.</p>');
@@ -112,7 +121,7 @@ function historico(){
 }
 function formulario(){
   var h="";
-  if(tela==="gasto")h='<h2>Com o que gastou?</h2>'+ops([["Ingredientes","Ingredientes"],["Potes e colheres","Potes e colheres"],["Entrega","Entrega"],["Outros","Outros"]],"c")+'<h2>Quanto?</h2>'+inp("v");
+  if(tela==="gasto")h='<h2>Com o que gastou?</h2>'+ops([["Ingredientes","Ingredientes"],["Outros","Outros"]],"c")+(f.c==="Outros"?'<h2>No que você gastou?</h2>'+inp("oq",'placeholder="Ex.: conserto da batedeira"'):"")+'<h2>Quanto?</h2>'+inp("v");
   else{
     h=caixa(cfg.sabores.map(function(s,i){return linha(esc(s.n),tela==="venda"?brl(preco(s.n)):"",'<span class="qt">'+B("−","menos",i)+'<span>'+(f.q[s.n]||0)+'</span>'+B("+","mais",i)+'</span>')}).join(""));
     if(tela==="venda")h+='<h2>Valor da venda</h2>'+inp("v")+'<p class="hint">Calculado com os seus descontos. Pode mudar.</p><h2>Já recebeu?</h2>'+ops([["sim","Já recebi"],["nao","Vai pagar depois"]],"rec")+(f.rec==="sim"?'<h2>Como pagou?</h2>'+ops([["Pix","Pix"],["Dinheiro","Dinheiro"],["Crédito","Crédito"]],"p"):"")+'<h2>Nome do cliente</h2>'+inp("cli",'placeholder="Quem comprou"');
@@ -126,25 +135,28 @@ function ajustes(){
   h+='<h2>Novo desconto</h2>'+ops([["real","R$ por pote"],["pct","% por pote"],["par","2 potes por"]],"tipo")+'<p>Quanto?</p>'+inp("dv")+'<p>Em quais bolos?</p>'+ops([["todos","Todos"],["alguns","Escolher"]],"quais");
   if(f.quais==="alguns")h+='<div class="row" style="margin-top:8px">'+cfg.sabores.map(function(s,i){return B(esc(s.n),"marca",i,f.s.indexOf(s.n)>=0?"on":"")}).join("")+'</div>';
   h+='<p>Vale até (pode deixar vazio)</p>'+inp("ate",'type="date"')+B("Adicionar desconto","desc","","full main");
-  h+='<h2>Custo fixo por bolo</h2><p class="hint">Quanto cada pote gasta. Entra sozinho quando você anota a produção, então não anote a conta de novo em Gastei.</p>'+[["agua","Água"],["luz","Luz"],["gas","Gás"],["emb","Pote e colher"]].map(function(x){return '<p>'+x[1]+'</p>'+inp(x[0],'inputmode="decimal" placeholder="0,00"')}).join("")+B("Salvar custos","fixos","","full");
+  h+='<h2>Custo fixo por bolo</h2><p class="hint">Quanto cada pote gasta. Entra sozinho ao anotar a produção, então não anote de novo em Gastei.</p>';
+  h+=caixa(cfg.fixos.map(function(x,i){return linha(esc(x.n),"",'<span class="qt"><input data-x="'+i+'" value="'+txt(x.v)+'" placeholder="0,00" inputmode="decimal" style="width:90px">'+B("✕","tirarFixo",i)+'</span>')}).join("")+linha("<b>Total por pote</b>","",'<b>'+brl(totalFixo())+'</b>'));
+  h+='<h2>Adicionar novo custo fixo</h2><p>Nome do gasto</p>'+inp("fn",'placeholder="Ex.: Adesivo"')+'<p>Quanto gasta por pote</p>'+inp("fv",'inputmode="decimal" placeholder="0,00"')+B("Adicionar custo fixo","novoFixo","","full main");
   h+='<h2>Cópia de segurança</h2><p class="hint">Os dados ficam só neste celular.</p><div class="row">'+B("Salvar cópia","copiar")+B("Restaurar cópia","restaurar")+'</div><input type="file" id="arq" accept=".json" hidden><p id="erro" role="alert" style="color:var(--bad)"></p>';
   return h;
 }
 function desenha(){
   $("tit").textContent={inicio:"Controle da Vava",hist:"Histórico",ajustes:"Configurações",venda:"O que você vendeu?",feito:"Quantos você fez?",gasto:"Anotar gasto"}[tela];
   $("app").innerHTML=(podeSalvar?"":'<p style="color:var(--bad)">Não consegui ler os dados salvos. Nada novo será gravado.</p>')+(tela==="inicio"?inicio():tela==="hist"?historico():tela==="ajustes"?ajustes():formulario());
-  $("nav").innerHTML=[["inicio","🏠 Início"],["hist","📋 Histórico"],["ajustes","⚙️ Ajustes"]].map(function(x){return B(x[1],"ir",x[0],tela===x[0]?"on":"")}).join("");
+  $("nav").innerHTML=[["inicio","Início"],["hist","Histórico"],["ajustes","Ajustes"]].map(function(x){return B(x[1],"ir",x[0],tela===x[0]?"on":"")}).join("");
 }
 function ir(t){
   tela=t;limite=20;
   f={q:{},v:"",p:"Pix",rec:"sim",c:"Ingredientes",filtro:"",tipo:"real",quais:"todos",s:[],preco:txt(cfg.preco)};
-  for(var k in cfg.fixos)f[k]=txt(cfg.fixos[k]);
+  
   scrollTo(0,0);
 }
 document.addEventListener("input",function(e){var d=e.target.dataset;if(d.f)f[d.f]=e.target.value});
 document.addEventListener("change",function(e){
   var el=e.target;
   if(el.dataset.p!=null){cfg.sabores[el.dataset.p].p=num(el.value)||"";salvar()}
+  if(el.dataset.x!=null){cfg.fixos[el.dataset.x].v=num(el.value);salvar();desenha()}
   if(el.id!=="arq"||!el.files[0])return;
   var l=new FileReader();
   l.onload=function(){try{
@@ -152,7 +164,7 @@ document.addEventListener("change",function(e){
     if(!regs.every(function(r){return r.id&&r.t&&r.d}))throw 0;
     var ids=dados.map(function(r){return r.id});
     regs.forEach(function(r){if(ids.indexOf(r.id)<0)dados.push(r)});
-    dados.sort(function(a,b){return a.id-b.id});if(x.cfg)cfg=x.cfg;salvar();ir("inicio");desenha();
+    dados.sort(function(a,b){return a.id-b.id});if(x.cfg){cfg=x.cfg;converte()}salvar();ir("inicio");desenha();
   }catch(err){$("erro").textContent="Esse arquivo não é uma cópia válida."}};
   l.readAsText(el.files[0]);
 });
@@ -172,8 +184,8 @@ document.addEventListener("click",function(e){
     if(tela!=="feito"&&!val)return erro("Digite o valor.");
     if(tela==="venda"&&f.rec==="nao"&&!(f.cli||"").trim())return erro("Escreva o nome de quem vai pagar.");
     var r={id:Date.now(),t:tela,d:dia(),v:val};
-    if(tela==="gasto")r.c=f.c;else r.q=f.q;
-    if(tela==="feito")r.cf=Math.round(potes(f.q)*soma(Object.values(cfg.fixos))*100)/100;
+    if(tela==="gasto"){if(f.c==="Outros"&&!(f.oq||"").trim())return erro("Escreva no que você gastou.");r.c=f.c==="Outros"?f.oq.trim():f.c}else r.q=f.q;
+    if(tela==="feito")r.cf=Math.round(potes(f.q)*totalFixo()*100)/100;
     if(tela==="venda"){r.cli=(f.cli||"").trim();if(f.rec==="nao")r.rec=false;else r.p=f.p}
     dados.push(r);if(!salvar()){dados.pop();return erro("Não foi possível salvar.")}
     ir("inicio");y=0;
@@ -191,7 +203,8 @@ document.addEventListener("click",function(e){
     cfg.desc.push({tipo:f.tipo,valor:q,todos:f.quais==="todos",s:f.quais==="todos"?[]:f.s.slice(),ate:f.ate||""});f.dv="";f.s=[];salvar();
   }
   if(a==="tirarDesc"){if(!confirma())return;cfg.desc.splice(v,1);salvar()}
-  if(a==="fixos"){for(var k in cfg.fixos)cfg.fixos[k]=num(f[k]);salvar();b.textContent="Salvo ✓";return}
+  if(a==="novoFixo"){var t=(f.fn||"").trim();if(!t||!num(f.fv))return alert("Escreva o nome e o valor do gasto.");cfg.fixos.push({n:t,v:num(f.fv)});f.fn=f.fv="";salvar()}
+  if(a==="tirarFixo"){if(!confirma())return;cfg.fixos.splice(v,1);salvar()}
   if(a==="copiar"){var u=document.createElement("a");u.href=URL.createObjectURL(new Blob([JSON.stringify({dados:dados,cfg:cfg})],{type:"application/json"}));u.download="copia-vava-"+dia()+".json";u.click();return}
   if(a==="restaurar"){$("arq").click();return}
   desenha();scrollTo(0,y);
