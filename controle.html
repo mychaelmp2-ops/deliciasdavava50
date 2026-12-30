@@ -6,6 +6,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="robots" content="noindex">
 <title>Controle da Vava</title>
+<link rel="manifest" href="controle.webmanifest">
+<link rel="apple-touch-icon" href="icone.png">
+<link rel="icon" href="icone-192.png">
+<meta name="theme-color" content="#8e3f50">
 <style>
 :root{color-scheme:light;--bg:#fdf7f5;--card:#fff;--ink:#3d1a25;--soft:#80606a;--wine:#8e3f50;--on:#fff;--line:#ecd9da;--ok:#21714a;--bad:#b3362c}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#24121a;--card:#341b25;--ink:#fbeef0;--soft:#c9a9b1;--wine:#f0b6c2;--on:#3d1a25;--line:#543040;--ok:#7fd3a6;--bad:#ff9d92}}
@@ -25,99 +29,174 @@ input{width:100%;min-height:52px;border:1px solid var(--line);background:var(--c
 .qt{display:flex;align-items:center;gap:6px}.qt button{width:48px;font-size:1.5rem;padding:0}.qt span{width:34px;text-align:center;font-weight:700}
 .hint{color:var(--soft);font-size:.9rem}
 [hidden]{display:none!important}
+body{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+.hero{background:linear-gradient(150deg,#9b475a,#4a1f2c);color:#fff4e6;border-radius:22px;padding:18px;margin:12px 0;text-align:center}
+.hero b{display:block;font-size:2.8rem;color:#f0d595}.hero b.neg{color:#ffb4a9}
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:4px 14px;margin:10px 0}.box .li:last-child{border:0}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;background:var(--card);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom));max-width:480px;margin-inline:auto}nav button{flex:1;border:0}
+select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;min-height:52px;width:100%;padding:8px}
+.full{width:100%;margin:8px 0}
 </style>
 </head>
 <body>
 <h1 id="tit">Controle da Vava</h1>
-<main id="app"></main>
+<main id="app"></main><nav id="nav"></nav>
 <script>
-var SABORES=["Brigadeiro","Cenoura","Prestígio","Limão","Leite Ninho","Dois Amores","Coco","Maracujá"];
-var PRECO=15, FIM_PROMO="2026-12-31", CHAVE="vava-controle";
-var dados=[], podeSalvar=true, periodo="dia", tela="inicio", f={};
-try{var t=localStorage.getItem(CHAVE); if(t) dados=JSON.parse(t)}catch(e){podeSalvar=false}
+var CHAVE="vava-controle", CFG="vava-config";
+var dados=[], podeSalvar=true, periodo="dia", tela="inicio", f={}, limite=20;
+var cfg={sabores:["Brigadeiro","Cenoura","Prestígio","Limão","Leite Ninho","Dois Amores","Coco","Maracujá"].map(function(n){return{n:n,p:""}}),preco:15,fixos:{agua:0,luz:0,gas:0,emb:0},desc:[{tipo:"par",valor:20,todos:true,s:[],ate:"2026-12-31"}]};
+try{var t=localStorage.getItem(CHAVE);if(t)dados=JSON.parse(t);var c=localStorage.getItem(CFG);if(c)cfg=JSON.parse(c)}catch(e){podeSalvar=false}
 function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function brl(v){return v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}
-function hoje(d){d=d||new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function txt(v){return v?v.toFixed(2).replace(".",","):""}
+function dia(d){d=d||new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function br(d){return d.split("-").reverse().join("/")}
 /* aceita 12,50, 12.50 e 1.250,00 */
-function num(s){s=String(s).replace(/[^\d.,]/g,"");if(s.indexOf(",")>=0)s=s.replace(/\./g,"").replace(",",".");else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,"");return Math.round(parseFloat(s)*100)/100||0}
+function num(s){s=String(s||"").replace(/[^\d.,]/g,"");if(s.indexOf(",")>=0)s=s.replace(/\./g,"").replace(",",".");else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,"");return Math.round(parseFloat(s)*100)/100||0}
 function potes(q){return Object.values(q||{}).reduce(function(a,b){return a+b},0)}
-function sugerido(n){return hoje()<=FIM_PROMO?Math.floor(n/2)*20+(n%2)*PRECO:n*PRECO}
-function salvar(){if(!podeSalvar)return false;try{localStorage.setItem(CHAVE,JSON.stringify(dados));return true}catch(e){return false}}
-function botao(txt,ac,cls,v){return '<button type="button" data-a="'+ac+'" data-v="'+(v==null?"":v)+'" class="'+(cls||"")+'">'+txt+'</button>'}
-function opcoes(lista,campo){return '<div class="row">'+lista.map(function(x){return botao(x,"op",f[campo]===x?"on":"",campo+"|"+x)}).join("")+'</div>'}
-function contadores(){return SABORES.map(function(s,i){return '<div class="li"><span>'+s+'</span><span class="qt">'+botao("−","menos","",i)+'<span>'+(f.q[s]||0)+'</span>'+botao("+","mais","",i)+'</span></div>'}).join("")}
-function inicio(){
-  var d=new Date(); if(periodo==="semana")d.setDate(d.getDate()-6);
-  var de=periodo==="mes"?hoje().slice(0,8)+"01":hoje(d), v=0,g=0,n=0, est={};
-  dados.forEach(function(r){
-    if(r.d>=de){if(r.t==="venda"){v+=r.v;n+=potes(r.q)}if(r.t==="gasto")g+=r.v}
-    if(r.t!=="gasto")for(var s in r.q)est[s]=(est[s]||0)+(r.t==="feito"?r.q[s]:-r.q[s]);
+function soma(a){return a.reduce(function(x,y){return x+y},0)}
+function salvar(){if(!podeSalvar)return false;try{localStorage.setItem(CHAVE,JSON.stringify(dados));localStorage.setItem(CFG,JSON.stringify(cfg));return true}catch(e){return false}}
+function preco(n){var s=cfg.sabores.find(function(x){return x.n===n});return s&&s.p?s.p:cfg.preco}
+function ativo(d){return !d.ate||dia()<=d.ate}
+/* descontos não se somam: vale o mais barato para o cliente */
+function calcula(q){
+  var u=[];for(var n in q)for(var i=0;i<q[n];i++)u.push({n:n,p:preco(n)});
+  var best=soma(u.map(function(x){return x.p}));
+  cfg.desc.filter(ativo).forEach(function(d){
+    var vale=function(x){return d.todos||d.s.indexOf(x.n)>=0}, t;
+    if(d.tipo==="par"){
+      var a=u.filter(vale).sort(function(x,y){return y.p-x.p});t=soma(u.filter(function(x){return !vale(x)}).map(function(x){return x.p}));
+      for(var i=0;i<a.length;i+=2)t+=a[i+1]?Math.min(d.valor,a[i].p+a[i+1].p):a[i].p;
+    }else t=soma(u.map(function(x){return !vale(x)?x.p:Math.max(0,d.tipo==="pct"?x.p*(1-d.valor/100):x.p-d.valor)}));
+    best=Math.min(best,t);
   });
-  var h='<div class="acoes">'+botao("💰 Vendi","ir","main","venda")+botao("🧁 Fiz bolos","ir","","feito")+botao("🛒 Gastei","ir","","gasto")+'</div>';
-  h+='<h2>Como está indo</h2><div class="row">'+[["dia","Hoje"],["semana","7 dias"],["mes","Este mês"]].map(function(p){return botao(p[1],"per",periodo===p[0]?"on":"",p[0])}).join("")+'</div>';
-  h+='<div class="lucro">Lucro<b class="'+(v<g?"neg":"")+'">'+brl(v-g)+'</b></div>';
-  h+='<div class="li"><span>Vendas<small>'+n+(n===1?" pote":" potes")+'</small></span><b>'+brl(v)+'</b></div><div class="li"><span>Gastos</span><b>'+brl(g)+'</b></div>';
-  h+='<h2>Potes para vender</h2>'+SABORES.map(function(s){return '<div class="li"><span>'+s+'</span><b>'+(est[s]||0)+'</b></div>'}).join("");
-  h+='<h2>Últimos registros</h2>';
-  h+=dados.length?dados.slice(-15).reverse().map(function(r){
-    var nome={venda:"Venda",feito:"Produção",gasto:"Gasto: "+r.c}[r.t];
-    var det=r.t==="gasto"?"":Object.keys(r.q).map(function(s){return r.q[s]+" "+s}).join(", ");
-    return '<div class="li"><span>'+nome+(r.v?" · "+brl(r.v):"")+'<small>'+r.d.split("-").reverse().join("/")+(r.p?" · "+r.p:"")+(det?" · "+det:"")+'</small></span>'+botao("Apagar","apagar","",r.id)+'</div>'}).join(""):'<p class="hint">Nada anotado ainda. Toque em um dos botões lá em cima.</p>';
-  h+='<h2>Cópia de segurança</h2><p class="hint">Os dados ficam só neste celular. Salve uma cópia toda semana.</p><div class="row">'+botao("Salvar cópia","copiar")+botao("Restaurar cópia","restaurar")+'</div><input type="file" id="arq" accept=".json" hidden>';
+  return Math.round(best*100)/100;
+}
+function nomeDesc(d){return (d.tipo==="par"?"2 por "+brl(d.valor):d.tipo==="pct"?d.valor+"% de desconto":brl(d.valor)+" a menos por pote")}
+function B(t,a,v,cls){return '<button type="button" data-a="'+a+'" data-v="'+esc(v==null?"":v)+'" class="'+(cls||"")+'">'+t+'</button>'}
+function ops(lista,campo){return '<div class="row">'+lista.map(function(x){return B(x[1],"op",campo+"|"+x[0],f[campo]===x[0]?"on":"")}).join("")+'</div>'}
+function inp(campo,extra){return '<input data-f="'+campo+'" value="'+esc(f[campo]||"")+'" '+(extra||'inputmode="decimal"')+'>'}
+function linha(a,s,b){return '<div class="li"><span>'+a+(s?'<small>'+s+'</small>':'')+'</span>'+b+'</div>'}
+function caixa(h){return '<div class="box">'+h+'</div>'}
+function registro(r){
+  var nome={venda:"Venda",feito:"Produção",gasto:"Gasto: "+esc(r.c)}[r.t]+(r.cli?" · "+esc(r.cli):"");
+  var det=Object.keys(r.q||{}).map(function(s){return r.q[s]+" "+esc(s)}).join(", ");
+  var val=r.t==="feito"?(r.cf?"Custo fixo "+brl(r.cf):""):brl(r.v)+(r.rec===false?" · falta receber":r.p?" · "+r.p:"");
+  return linha(nome,br(r.d)+(val?" · "+val:"")+(det?"<br>"+det:""),B("Apagar","apagar",r.id));
+}
+function inicio(){
+  var d=new Date();if(periodo==="semana")d.setDate(d.getDate()-6);
+  var de=periodo==="mes"?dia().slice(0,8)+"01":dia(d),rec=0,g=0,fx=0,n=0,est={},dev=[];
+  dados.forEach(function(r){
+    if(r.t==="venda"){if(r.rec===false)dev.push(r);else if((r.dr||r.d)>=de)rec+=r.v;if(r.d>=de)n+=potes(r.q)}
+    if(r.t==="gasto"&&r.d>=de)g+=r.v;
+    if(r.t==="feito"&&r.d>=de)fx+=r.cf||0;
+    for(var s in r.q)est[s]=(est[s]||0)+(r.t==="feito"?r.q[s]:-r.q[s]);
+  });
+  var lucro=rec-g-fx;
+  var h='<div class="row">'+[["dia","Hoje"],["semana","7 dias"],["mes","Este mês"]].map(function(p){return B(p[1],"per",p[0],periodo===p[0]?"on":"")}).join("")+'</div>';
+  h+='<div class="hero">Lucro<b class="'+(lucro<0?"neg":"")+'">'+brl(lucro)+'</b>'+n+' pote(s) vendido(s)</div>';
+  h+='<div class="acoes">'+B("💰 Vendi","ir","venda","main")+B("🧁 Fiz bolos","ir","feito")+B("🛒 Gastei","ir","gasto")+'</div>';
+  h+=caixa(linha("✅ Dinheiro recebido","",'<b>'+brl(rec)+'</b>')+linha("⏳ Falta receber","total de todos os dias",'<b>'+brl(soma(dev.map(function(r){return r.v})))+'</b>')+linha("Gastos anotados","",'<b>'+brl(g)+'</b>')+linha("Custo fixo dos bolos","",'<b>'+brl(fx)+'</b>'));
+  if(dev.length)h+='<h2>Quem falta pagar</h2>'+caixa(dev.map(function(r){return linha(esc(r.cli||"Sem nome"),br(r.d)+" · "+brl(r.v),B("Recebi","receber",r.id,"main"))}).join(""));
+  h+='<h2>Potes para vender</h2>'+caixa(cfg.sabores.map(function(s){return linha(esc(s.n),"",'<b>'+(est[s.n]||0)+'</b>')}).join(""));
+  h+='<h2>Últimos registros</h2>'+(dados.length?caixa(dados.slice(-3).reverse().map(registro).join(""))+B("Ver mais","ir","hist","full"):'<p class="hint">Nada anotado ainda.</p>');
   return h;
+}
+function historico(){
+  var h=ops([["","Tudo"],["venda","Vendas"],["feito","Produção"],["gasto","Gastos"]],"filtro");
+  var l=dados.filter(function(r){return !f.filtro||r.t===f.filtro}).reverse();
+  h+=l.length?caixa(l.slice(0,limite).map(registro).join("")):'<p class="hint">Nada por aqui.</p>';
+  return h+(l.length>limite?B("Ver mais antigos","mais20","","full"):"");
 }
 function formulario(){
   var h="";
-  if(tela==="gasto") h='<h2>Com o que gastou?</h2>'+opcoes(["Ingredientes","Potes e colheres","Gás e luz","Entrega","Outros"],"c")+'<h2>Quanto?</h2><input id="valor" inputmode="decimal" placeholder="Ex.: 45,90" value="'+(f.v||"")+'">';
+  if(tela==="gasto")h='<h2>Com o que gastou?</h2>'+ops([["Ingredientes","Ingredientes"],["Potes e colheres","Potes e colheres"],["Entrega","Entrega"],["Outros","Outros"]],"c")+'<h2>Quanto?</h2>'+inp("v");
   else{
-    h=contadores();
-    if(tela==="venda") h+='<h2>Valor recebido</h2><input id="valor" inputmode="decimal" value="'+(f.v||"")+'"><p class="hint">O valor é calculado sozinho. Mude se deu desconto.</p><h2>Como pagou?</h2>'+opcoes(["Pix","Dinheiro","Crédito"],"p");
+    h=caixa(cfg.sabores.map(function(s,i){return linha(esc(s.n),tela==="venda"?brl(preco(s.n)):"",'<span class="qt">'+B("−","menos",i)+'<span>'+(f.q[s.n]||0)+'</span>'+B("+","mais",i)+'</span>')}).join(""));
+    if(tela==="venda")h+='<h2>Valor da venda</h2>'+inp("v")+'<p class="hint">Calculado com os seus descontos. Pode mudar.</p><h2>Já recebeu?</h2>'+ops([["sim","Já recebi"],["nao","Vai pagar depois"]],"rec")+(f.rec==="sim"?'<h2>Como pagou?</h2>'+ops([["Pix","Pix"],["Dinheiro","Dinheiro"],["Crédito","Crédito"]],"p"):"")+'<h2>Nome do cliente</h2>'+inp("cli",'placeholder="Quem comprou"');
   }
-  return h+'<p id="erro" role="alert" style="color:var(--bad)"></p><div class="acoes">'+botao("Salvar","salvar","main")+botao("Voltar","ir","","inicio")+'</div>';
+  return h+'<p id="erro" role="alert" style="color:var(--bad)"></p><div class="acoes">'+B("Salvar","salvar","","main")+B("Voltar","ir","inicio")+'</div>';
+}
+function ajustes(){
+  var h='<h2>Preço do pote</h2>'+inp("preco")+B("Salvar preço","preco","","full");
+  h+='<h2>Sabores</h2><p class="hint">Deixe o preço vazio para usar o preço do pote.</p>'+caixa(cfg.sabores.map(function(s,i){return linha(esc(s.n),"",'<span class="qt"><input data-p="'+i+'" value="'+txt(s.p)+'" placeholder="'+txt(cfg.preco)+'" inputmode="decimal" style="width:90px">'+B("✕","tirar",i)+'</span>')}).join(""))+inp("novo",'placeholder="Nome do novo sabor"')+B("Adicionar sabor","novo","","full");
+  h+='<h2>Descontos</h2>'+(cfg.desc.length?caixa(cfg.desc.map(function(d,i){return linha(nomeDesc(d),(d.todos?"Todos os sabores":esc(d.s.join(", ")))+(d.ate?" · até "+br(d.ate):"")+(ativo(d)?"":" · encerrado"),B("Apagar","tirarDesc",i))}).join("")):'<p class="hint">Nenhum desconto.</p>');
+  h+='<h2>Novo desconto</h2>'+ops([["real","R$ por pote"],["pct","% por pote"],["par","2 potes por"]],"tipo")+'<p>Quanto?</p>'+inp("dv")+'<p>Em quais bolos?</p>'+ops([["todos","Todos"],["alguns","Escolher"]],"quais");
+  if(f.quais==="alguns")h+='<div class="row" style="margin-top:8px">'+cfg.sabores.map(function(s,i){return B(esc(s.n),"marca",i,f.s.indexOf(s.n)>=0?"on":"")}).join("")+'</div>';
+  h+='<p>Vale até (pode deixar vazio)</p>'+inp("ate",'type="date"')+B("Adicionar desconto","desc","","full main");
+  h+='<h2>Custo fixo por bolo</h2><p class="hint">Quanto cada pote gasta. Entra sozinho quando você anota a produção, então não anote a conta de novo em Gastei.</p>'+[["agua","Água"],["luz","Luz"],["gas","Gás"],["emb","Pote e colher"]].map(function(x){return '<p>'+x[1]+'</p>'+inp(x[0],'inputmode="decimal" placeholder="0,00"')}).join("")+B("Salvar custos","fixos","","full");
+  h+='<h2>Cópia de segurança</h2><p class="hint">Os dados ficam só neste celular.</p><div class="row">'+B("Salvar cópia","copiar")+B("Restaurar cópia","restaurar")+'</div><input type="file" id="arq" accept=".json" hidden><p id="erro" role="alert" style="color:var(--bad)"></p>';
+  return h;
 }
 function desenha(){
-  $("tit").textContent={inicio:"Controle da Vava",venda:"O que você vendeu?",feito:"Quantos você fez?",gasto:"Anotar gasto"}[tela];
-  $("app").innerHTML=(podeSalvar?"":'<p style="color:var(--bad)">Não consegui ler os dados salvos. Nada novo será gravado. Abra fora da aba anônima.</p>')+(tela==="inicio"?inicio():formulario());
+  $("tit").textContent={inicio:"Controle da Vava",hist:"Histórico",ajustes:"Configurações",venda:"O que você vendeu?",feito:"Quantos você fez?",gasto:"Anotar gasto"}[tela];
+  $("app").innerHTML=(podeSalvar?"":'<p style="color:var(--bad)">Não consegui ler os dados salvos. Nada novo será gravado.</p>')+(tela==="inicio"?inicio():tela==="hist"?historico():tela==="ajustes"?ajustes():formulario());
+  $("nav").innerHTML=[["inicio","🏠 Início"],["hist","📋 Histórico"],["ajustes","⚙️ Ajustes"]].map(function(x){return B(x[1],"ir",x[0],tela===x[0]?"on":"")}).join("");
 }
-$("app").addEventListener("input",function(e){if(e.target.id==="valor")f.v=e.target.value});
-$("app").addEventListener("change",function(e){
-  if(e.target.id!=="arq"||!e.target.files[0])return;
+function ir(t){
+  tela=t;limite=20;
+  f={q:{},v:"",p:"Pix",rec:"sim",c:"Ingredientes",filtro:"",tipo:"real",quais:"todos",s:[],preco:txt(cfg.preco)};
+  for(var k in cfg.fixos)f[k]=txt(cfg.fixos[k]);
+  scrollTo(0,0);
+}
+document.addEventListener("input",function(e){var d=e.target.dataset;if(d.f)f[d.f]=e.target.value});
+document.addEventListener("change",function(e){
+  var el=e.target;
+  if(el.dataset.p!=null){cfg.sabores[el.dataset.p].p=num(el.value)||"";salvar()}
+  if(el.id!=="arq"||!el.files[0])return;
   var l=new FileReader();
   l.onload=function(){try{
-    var x=JSON.parse(l.result); if(!Array.isArray(x)||!x.every(function(r){return r.id&&r.t&&r.d}))throw 0;
+    var x=JSON.parse(l.result), regs=Array.isArray(x)?x:x.dados;
+    if(!regs.every(function(r){return r.id&&r.t&&r.d}))throw 0;
     var ids=dados.map(function(r){return r.id});
-    x.forEach(function(r){if(ids.indexOf(r.id)<0)dados.push(r)});
-    dados.sort(function(a,b){return a.id-b.id}); salvar(); desenha();
-  }catch(err){e.target.insertAdjacentHTML("afterend",'<p class="hint">Esse arquivo não é uma cópia válida.</p>')}};
-  l.readAsText(e.target.files[0]);
+    regs.forEach(function(r){if(ids.indexOf(r.id)<0)dados.push(r)});
+    dados.sort(function(a,b){return a.id-b.id});if(x.cfg)cfg=x.cfg;salvar();ir("inicio");desenha();
+  }catch(err){$("erro").textContent="Esse arquivo não é uma cópia válida."}};
+  l.readAsText(el.files[0]);
 });
-$("app").addEventListener("click",function(e){
-  var b=e.target.closest("button"); if(!b)return;
-  var a=b.dataset.a, v=b.dataset.v;
-  if(a==="ir"){tela=v;f={q:{},p:"Pix",c:"Ingredientes"};scrollTo(0,0)}
+document.addEventListener("click",function(e){
+  var b=e.target.closest("button");if(!b)return;
+  var a=b.dataset.a,v=b.dataset.v,y=scrollY;
+  var erro=function(m){$("erro").textContent=m};
+  var confirma=function(){if(b.textContent==="Confirmar")return true;b.textContent="Confirmar";return false};
+  if(a==="ir"){ir(v);desenha();return}
   if(a==="per")periodo=v;
-  if(a==="op"){var x=v.split("|");f[x[0]]=x[1]}
-  if(a==="mais"||a==="menos"){var s=SABORES[v];f.q[s]=Math.max(0,(f.q[s]||0)+(a==="mais"?1:-1));if(!f.q[s])delete f.q[s];if(tela==="venda")f.v=potes(f.q)?sugerido(potes(f.q)).toFixed(2).replace(".",","):""}
+  if(a==="op"){var x=v.split("|");f[x[0]]=x[1];limite=20}
+  if(a==="mais20")limite+=20;
+  if(a==="mais"||a==="menos"){var s=cfg.sabores[v].n;f.q[s]=Math.max(0,(f.q[s]||0)+(a==="mais"?1:-1));if(!f.q[s])delete f.q[s];if(tela==="venda")f.v=txt(calcula(f.q))}
   if(a==="salvar"){
-    var val=tela==="feito"?0:num(f.v||"");
-    if(tela!=="gasto"&&!potes(f.q)){$("erro").textContent="Toque no + para escolher os potes.";return}
-    if(tela!=="feito"&&!val){$("erro").textContent="Digite o valor.";return}
-    var r={id:Date.now(),t:tela,d:hoje(),v:val};
+    var val=tela==="feito"?0:num(f.v);
+    if(tela!=="gasto"&&!potes(f.q))return erro("Toque no + para escolher os potes.");
+    if(tela!=="feito"&&!val)return erro("Digite o valor.");
+    if(tela==="venda"&&f.rec==="nao"&&!(f.cli||"").trim())return erro("Escreva o nome de quem vai pagar.");
+    var r={id:Date.now(),t:tela,d:dia(),v:val};
     if(tela==="gasto")r.c=f.c;else r.q=f.q;
-    if(tela==="venda")r.p=f.p;
-    dados.push(r);
-    if(!salvar()){dados.pop();$("erro").textContent="Não foi possível salvar neste celular.";return}
-    tela="inicio";scrollTo(0,0);
+    if(tela==="feito")r.cf=Math.round(potes(f.q)*soma(Object.values(cfg.fixos))*100)/100;
+    if(tela==="venda"){r.cli=(f.cli||"").trim();if(f.rec==="nao")r.rec=false;else r.p=f.p}
+    dados.push(r);if(!salvar()){dados.pop();return erro("Não foi possível salvar.")}
+    ir("inicio");y=0;
   }
-  if(a==="apagar"){
-    if(b.textContent!=="Confirmar"){b.textContent="Confirmar";return}
-    dados=dados.filter(function(r){return String(r.id)!==v});salvar();
+  if(a==="receber"){if(!confirma())return;var r2=dados.find(function(r){return String(r.id)===v});r2.rec=true;r2.dr=dia();salvar()}
+  if(a==="apagar"){if(!confirma())return;dados=dados.filter(function(r){return String(r.id)!==v});salvar()}
+  if(a==="preco"){if(!num(f.preco))return;cfg.preco=num(f.preco);salvar()}
+  if(a==="novo"){var n=(f.novo||"").trim();if(!n||cfg.sabores.some(function(s){return s.n.toLowerCase()===n.toLowerCase()}))return;cfg.sabores.push({n:n,p:""});f.novo="";salvar()}
+  if(a==="tirar"){if(!confirma())return;cfg.sabores.splice(v,1);salvar()}
+  if(a==="marca"){var m=cfg.sabores[v].n,i=f.s.indexOf(m);if(i<0)f.s.push(m);else f.s.splice(i,1)}
+  if(a==="desc"){
+    var q=num(f.dv);
+    if(!q||(f.tipo==="pct"&&q>100))return alert("Confira o valor do desconto.");
+    if(f.quais==="alguns"&&!f.s.length)return alert("Escolha pelo menos um sabor.");
+    cfg.desc.push({tipo:f.tipo,valor:q,todos:f.quais==="todos",s:f.quais==="todos"?[]:f.s.slice(),ate:f.ate||""});f.dv="";f.s=[];salvar();
   }
-  if(a==="copiar"){var u=document.createElement("a");u.href=URL.createObjectURL(new Blob([JSON.stringify(dados)],{type:"application/json"}));u.download="copia-vava-"+hoje()+".json";u.click();return}
+  if(a==="tirarDesc"){if(!confirma())return;cfg.desc.splice(v,1);salvar()}
+  if(a==="fixos"){for(var k in cfg.fixos)cfg.fixos[k]=num(f[k]);salvar();b.textContent="Salvo ✓";return}
+  if(a==="copiar"){var u=document.createElement("a");u.href=URL.createObjectURL(new Blob([JSON.stringify({dados:dados,cfg:cfg})],{type:"application/json"}));u.download="copia-vava-"+dia()+".json";u.click();return}
   if(a==="restaurar"){$("arq").click();return}
-  desenha();
+  desenha();scrollTo(0,y);
 });
-desenha();
+ir("inicio");desenha();
 </script>
 </body>
 </html>
