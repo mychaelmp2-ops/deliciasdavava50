@@ -54,6 +54,9 @@ var cfg={sabores:["Brigadeiro","Cenoura","Prestígio","Limão","Leite Ninho","Do
 try{var t=localStorage.getItem(CHAVE);if(t)dados=JSON.parse(t);var c=localStorage.getItem(CFG);if(c)cfg=JSON.parse(c)}catch(e){podeSalvar=false}
 function converte(){if(!Array.isArray(cfg.fixos)){var o=cfg.fixos||{};cfg.fixos=[["agua","Água"],["luz","Luz"],["gas","Gás"],["emb","Pote e colher"]].map(function(x){return{n:x[1],v:o[x[0]]||0}})}}
 converte();
+/* custos da planilha, aplicados uma única vez */
+function custosPlanilha(){if(cfg.planilha)return;cfg.fixos=[{n:"Ingredientes",v:7.71},{n:"Pote",v:.81},{n:"Colher",v:.23},{n:"Gás",v:.10},{n:"Luz",v:.05}];cfg.planilha=1;salvar()}
+custosPlanilha();
 function totalFixo(){return soma(cfg.fixos.map(function(x){return x.v}))}
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
@@ -91,23 +94,26 @@ function caixa(h){return '<div class="box">'+h+'</div>'}
 function registro(r){
   var nome={venda:"Venda",feito:"Produção",gasto:"Gasto: "+esc(r.c)}[r.t]+(r.cli?" · "+esc(r.cli):"");
   var det=Object.keys(r.q||{}).map(function(s){return r.q[s]+" "+esc(s)}).join(", ");
-  var val=r.t==="feito"?(r.cf?"Custo fixo "+brl(r.cf):""):brl(r.v)+(r.rec===false?" · falta receber":r.p?" · "+r.p:"");
+  var val=r.t==="feito"?"":brl(r.v)+(r.rec===false?" · falta receber":r.p?" · "+r.p:"");
   return linha(nome,br(r.d)+(val?" · "+val:"")+(det?"<br>"+det:""),B("Apagar","apagar",r.id));
 }
+/* capital de giro: custo dos potes já pagos; compras da produção saem dele */
+function custo(x){return x.cu!=null?x.cu:Math.round(potes(x.q)*totalFixo()*100)/100}
+function producao(x){return ["Ingredientes","Potes e colheres","Gás e luz"].indexOf(x.c)>=0}
 function inicio(){
   var d=new Date();if(periodo==="semana")d.setDate(d.getDate()-6);
-  var de=periodo==="mes"?dia().slice(0,8)+"01":dia(d),rec=0,g=0,fx=0,n=0,est={},dev=[];
+  var caixaP=0;var de=periodo==="mes"?dia().slice(0,8)+"01":dia(d),rec=0,g=0,fx=0,n=0,est={},dev=[];
   dados.forEach(function(r){
-    if(r.t==="venda"){if(r.rec===false)dev.push(r);else if((r.dr||r.d)>=de)rec+=r.v;if(r.d>=de)n+=potes(r.q)}
-    if(r.t==="gasto"&&r.d>=de)g+=r.v;
-    if(r.t==="feito"&&r.d>=de)fx+=r.cf||0;
+    if(r.t==="venda"){if(r.rec===false)dev.push(r);else{caixaP+=custo(r);if((r.dr||r.d)>=de){rec+=r.v;fx+=custo(r)}}if(r.d>=de)n+=potes(r.q)}
+    if(r.t==="gasto"){if(producao(r))caixaP-=r.v;else if(r.d>=de)g+=r.v}
     for(var s in r.q)est[s]=(est[s]||0)+(r.t==="feito"?r.q[s]:-r.q[s]);
   });
   var lucro=rec-g-fx;
   var h='<div class="row">'+[["dia","Hoje"],["semana","7 dias"],["mes","Este mês"]].map(function(p){return B(p[1],"per",p[0],periodo===p[0]?"on":"")}).join("")+'</div>';
-  h+='<div class="hero'+(lucro>0?" pos":lucro<0?" neg":"")+'">Lucro<b>'+brl(lucro)+'</b>'+n+' pote(s) vendido(s)</div>';
+  h+='<div class="hero'+(lucro>0?" pos":lucro<0?" neg":"")+'">Lucro, pode gastar<b>'+brl(lucro)+'</b>'+n+' pote(s) vendido(s)</div>';
   h+='<div class="acoes">'+B("Vendi","ir","venda","main")+B("Fiz bolos","ir","feito")+B("Gastei","ir","gasto")+'</div>';
-  h+=caixa(linha("Dinheiro recebido","",'<b>'+brl(rec)+'</b>')+linha("Falta receber","total de todos os dias",'<b>'+brl(soma(dev.map(function(r){return r.v})))+'</b>')+linha("Gastos anotados","",'<b>'+brl(g)+'</b>')+linha("Custo fixo dos bolos","",'<b>'+brl(fx)+'</b>'));
+  h+=caixa(linha("Dinheiro recebido","",'<b>'+brl(rec)+'</b>')+linha("Falta receber","total de todos os dias",'<b>'+brl(soma(dev.map(function(r){return r.v})))+'</b>')+linha("Separado para a produção","das vendas deste período",'<b>'+brl(fx)+'</b>')+linha("Outros gastos","",'<b>'+brl(g)+'</b>'));
+  h+='<h2>Capital de giro</h2>'+caixa(linha(caixaP<-0.004?"Colocado do bolso":"Guardado para comprar",caixaP<-0.004?"volta com as próximas vendas":"não gaste com outra coisa",'<b style="font-size:1.5rem">'+brl(Math.abs(caixaP))+'</b>'));
   if(dev.length)h+='<h2>Quem falta pagar</h2>'+caixa(dev.map(function(r){return linha(esc(r.cli||"Sem nome"),br(r.d)+" · "+brl(r.v),B("Recebi","receber",r.id,"main"))}).join(""));
   h+='<h2>Potes para vender</h2>'+caixa(cfg.sabores.map(function(s){return linha(esc(s.n),"",'<b>'+(est[s.n]||0)+'</b>')}).join(""));
   h+='<h2>Últimos registros</h2>'+(dados.length?caixa(dados.slice(-3).reverse().map(registro).join(""))+B("Ver mais","ir","hist","full"):'<p class="hint">Nada anotado ainda.</p>');
@@ -121,7 +127,7 @@ function historico(){
 }
 function formulario(){
   var h="";
-  if(tela==="gasto")h='<h2>Com o que gastou?</h2>'+ops([["Ingredientes","Ingredientes"],["Outros","Outros"]],"c")+(f.c==="Outros"?'<h2>No que você gastou?</h2>'+inp("oq",'placeholder="Ex.: conserto da batedeira"'):"")+'<h2>Quanto?</h2>'+inp("v");
+  if(tela==="gasto")h='<h2>Com o que gastou?</h2>'+ops([["Ingredientes","Compra para os bolos"],["Outros","Outros"]],"c")+(f.c==="Outros"?'<h2>No que você gastou?</h2>'+inp("oq",'placeholder="Ex.: conserto da batedeira"'):"")+'<h2>Quanto?</h2>'+inp("v");
   else{
     h=caixa(cfg.sabores.map(function(s,i){return linha(esc(s.n),tela==="venda"?brl(preco(s.n)):"",'<span class="qt">'+B("−","menos",i)+'<span>'+(f.q[s.n]||0)+'</span>'+B("+","mais",i)+'</span>')}).join(""));
     if(tela==="venda")h+='<h2>Valor da venda</h2>'+inp("v")+'<p class="hint">Calculado com os seus descontos. Pode mudar.</p><h2>Já recebeu?</h2>'+ops([["sim","Já recebi"],["nao","Vai pagar depois"]],"rec")+(f.rec==="sim"?'<h2>Como pagou?</h2>'+ops([["Pix","Pix"],["Dinheiro","Dinheiro"],["Crédito","Crédito"]],"p"):"")+'<h2>Nome do cliente</h2>'+inp("cli",'placeholder="Quem comprou"');
@@ -135,7 +141,7 @@ function ajustes(){
   h+='<h2>Novo desconto</h2>'+ops([["real","R$ por pote"],["pct","% por pote"],["par","2 potes por"]],"tipo")+'<p>Quanto?</p>'+inp("dv")+'<p>Em quais bolos?</p>'+ops([["todos","Todos"],["alguns","Escolher"]],"quais");
   if(f.quais==="alguns")h+='<div class="row" style="margin-top:8px">'+cfg.sabores.map(function(s,i){return B(esc(s.n),"marca",i,f.s.indexOf(s.n)>=0?"on":"")}).join("")+'</div>';
   h+='<p>Vale até (pode deixar vazio)</p>'+inp("ate",'type="date"')+B("Adicionar desconto","desc","","full main");
-  h+='<h2>Custo fixo por bolo</h2><p class="hint">Quanto cada pote gasta. Entra sozinho ao anotar a produção, então não anote de novo em Gastei.</p>';
+  h+='<h2>Custo fixo por bolo</h2><p class="hint">Quanto cada pote gasta. É separado sozinho para o capital de giro em cada venda paga.</p>';
   h+=caixa(cfg.fixos.map(function(x,i){return linha(esc(x.n),"",'<span class="qt"><input data-x="'+i+'" value="'+txt(x.v)+'" placeholder="0,00" inputmode="decimal" style="width:90px">'+B("✕","tirarFixo",i)+'</span>')}).join("")+linha("<b>Total por pote</b>","",'<b>'+brl(totalFixo())+'</b>'));
   h+='<h2>Adicionar novo custo fixo</h2><p>Nome do gasto</p>'+inp("fn",'placeholder="Ex.: Adesivo"')+'<p>Quanto gasta por pote</p>'+inp("fv",'inputmode="decimal" placeholder="0,00"')+B("Adicionar custo fixo","novoFixo","","full main");
   h+='<h2>Cópia de segurança</h2><p class="hint">Os dados ficam só neste celular.</p><div class="row">'+B("Salvar cópia","copiar")+B("Restaurar cópia","restaurar")+'</div><input type="file" id="arq" accept=".json" hidden><p id="erro" role="alert" style="color:var(--bad)"></p>';
@@ -164,7 +170,7 @@ document.addEventListener("change",function(e){
     if(!regs.every(function(r){return r.id&&r.t&&r.d}))throw 0;
     var ids=dados.map(function(r){return r.id});
     regs.forEach(function(r){if(ids.indexOf(r.id)<0)dados.push(r)});
-    dados.sort(function(a,b){return a.id-b.id});if(x.cfg){cfg=x.cfg;converte()}salvar();ir("inicio");desenha();
+    dados.sort(function(a,b){return a.id-b.id});if(x.cfg){cfg=x.cfg;converte();custosPlanilha()}salvar();ir("inicio");desenha();
   }catch(err){$("erro").textContent="Esse arquivo não é uma cópia válida."}};
   l.readAsText(el.files[0]);
 });
@@ -185,8 +191,7 @@ document.addEventListener("click",function(e){
     if(tela==="venda"&&f.rec==="nao"&&!(f.cli||"").trim())return erro("Escreva o nome de quem vai pagar.");
     var r={id:Date.now(),t:tela,d:dia(),v:val};
     if(tela==="gasto"){if(f.c==="Outros"&&!(f.oq||"").trim())return erro("Escreva no que você gastou.");r.c=f.c==="Outros"?f.oq.trim():f.c}else r.q=f.q;
-    if(tela==="feito")r.cf=Math.round(potes(f.q)*totalFixo()*100)/100;
-    if(tela==="venda"){r.cli=(f.cli||"").trim();if(f.rec==="nao")r.rec=false;else r.p=f.p}
+    if(tela==="venda"){r.cu=Math.round(potes(f.q)*totalFixo()*100)/100;r.cli=(f.cli||"").trim();if(f.rec==="nao")r.rec=false;else r.p=f.p}
     dados.push(r);if(!salvar()){dados.pop();return erro("Não foi possível salvar.")}
     ir("inicio");y=0;
   }
